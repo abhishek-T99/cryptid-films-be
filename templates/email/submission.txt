@@ -1,0 +1,20 @@
+A new {{ submission.get_desk_display|lower }} enquiry arrived through the website.
+
+From:         {{ submission.name }}
+Email:        {{ submission.email }}
+{% if submission.organisation %}Organisation: {{ submission.organisation }}
+{% endif %}{% if submission.phone %}Phone:        {{ submission.phone }}
+{% endif %}{% if submission.project_type %}Project type: {{ submission.project_type }}
+{% endif %}{% if submission.budget_range %}Budget:       {{ submission.budget_range }}
+{% endif %}{% if submission.timeline %}Timeline:     {{ submission.timeline }}
+{% endif %}{% if submission.outlet %}Outlet:       {{ submission.outlet }}
+{% endif %}{% if submission.request_type %}Request:      {{ submission.get_request_type_display }}
+{% endif %}{% if submission.movie %}Film:         {{ submission.movie.title }}
+{% endif %}{% if submission.deadline %}Deadline:     {{ submission.deadline }}
+{% endif %}
+Message
+-------
+{{ submission.message }}
+
+--
+Received {{ submission.created_at }}. Reply to this person at {{ submission.email }}.
