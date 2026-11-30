@@ -1,0 +1,449 @@
+{
+  "navigation": {
+    "brand": {
+      "logo": {
+        "src": "/logo-mark.png",
+        "alt": "Cryptid Films",
+        "width": 512,
+        "height": 512
+      },
+      "name": "Cryptid",
+      "suffix": "Films",
+      "href": "/"
+    },
+    "cta": {
+      "label": "Start a project",
+      "href": "/contact/enquiry"
+    },
+    "menu": [
+      {
+        "id": "movies",
+        "label": "Our Movies",
+        "href": "/movies",
+        "description": "Everything we have made, and what is on the way.",
+        "groups": [
+          {
+            "id": "by-format",
+            "title": "By format",
+            "links": [
+              {
+                "id": "features",
+                "label": "Feature Films",
+                "href": "/movies/features",
+                "description": "Full-length narrative work"
+              },
+              {
+                "id": "shorts",
+                "label": "Short Films",
+                "href": "/movies/shorts",
+                "description": "Under forty minutes"
+              },
+              {
+                "id": "documentaries",
+                "label": "Documentaries",
+                "href": "/movies/documentaries",
+                "description": "Non-fiction and long-form reporting"
+              },
+              {
+                "id": "series",
+                "label": "Episodic & Series",
+                "href": "/movies/series",
+                "description": "Multi-part storytelling"
+              }
+            ]
+          },
+          {
+            "id": "by-status",
+            "title": "By status",
+            "links": [
+              {
+                "id": "now-showing",
+                "label": "Now Showing",
+                "href": "/movies/now-showing",
+                "description": "In cinemas and streaming"
+              },
+              {
+                "id": "in-production",
+                "label": "In Production",
+                "href": "/movies/in-production",
+                "description": "Currently shooting"
+              },
+              {
+                "id": "development",
+                "label": "In Development",
+                "href": "/movies/development",
+                "description": "Scripts and early slate"
+              },
+              {
+                "id": "archive",
+                "label": "Full Archive",
+                "href": "/movies/archive",
+                "description": "Everything since 2014"
+              }
+            ]
+          }
+        ],
+        "featured": null
+      },
+      {
+        "id": "services",
+        "label": "Our Services",
+        "href": "/services",
+        "description": "What we take on for other studios and brands.",
+        "groups": [
+          {
+            "id": "production",
+            "title": "Production",
+            "links": [
+              {
+                "id": "full-service",
+                "label": "Full-Service Production",
+                "href": "/services/production",
+                "description": "Development through delivery"
+              },
+              {
+                "id": "line-production",
+                "label": "Line Production",
+                "href": "/services/line-production",
+                "description": "Budgets, crew and scheduling"
+              },
+              {
+                "id": "cinematography",
+                "label": "Cinematography",
+                "href": "/services/cinematography",
+                "description": "Camera and lighting teams"
+              },
+              {
+                "id": "locations",
+                "label": "Location Scouting",
+                "href": "/services/locations",
+                "description": "Permits and site management"
+              }
+            ]
+          },
+          {
+            "id": "post",
+            "title": "Post-production",
+            "links": [
+              {
+                "id": "editorial",
+                "label": "Editorial",
+                "href": "/services/editorial",
+                "description": "Offline and online cuts"
+              },
+              {
+                "id": "colour",
+                "label": "Colour & Finishing",
+                "href": "/services/colour",
+                "description": "Grading suite and mastering"
+              },
+              {
+                "id": "sound",
+                "label": "Sound & Score",
+                "href": "/services/sound",
+                "description": "Mix, design and original music"
+              },
+              {
+                "id": "vfx",
+                "label": "VFX & Animation",
+                "href": "/services/vfx",
+                "description": "Compositing and motion"
+              }
+            ]
+          }
+        ],
+        "featured": null
+      },
+      {
+        "id": "about",
+        "label": "About Us",
+        "href": "/about",
+        "description": "The people behind the work.",
+        "groups": [
+          {
+            "id": "studio",
+            "title": "The studio",
+            "links": [
+              {
+                "id": "story",
+                "label": "Our Story",
+                "href": "/about/story",
+                "description": "How Cryptid started"
+              },
+              {
+                "id": "team",
+                "label": "The Team",
+                "href": "/about/team",
+                "description": "Directors, producers and crew"
+              },
+              {
+                "id": "facilities",
+                "label": "Facilities",
+                "href": "/about/facilities",
+                "description": "Stages, suites and kit"
+              },
+              {
+                "id": "approach",
+                "label": "How We Work",
+                "href": "/about/approach",
+                "description": "Our process, start to finish"
+              }
+            ]
+          },
+          {
+            "id": "beyond",
+            "title": "Beyond the work",
+            "links": [
+              {
+                "id": "press",
+                "label": "Press & Awards",
+                "href": "/about/press",
+                "description": "Coverage and festival runs"
+              },
+              {
+                "id": "journal",
+                "label": "The Journal",
+                "href": "/about/journal",
+                "description": "Notes from set"
+              },
+              {
+                "id": "sustainability",
+                "label": "Sustainability",
+                "href": "/about/sustainability",
+                "description": "Our production standards"
+              }
+            ]
+          }
+        ],
+        "featured": null
+      },
+      {
+        "id": "contact",
+        "label": "Contact",
+        "href": "/contact",
+        "description": "Get in touch with the right desk.",
+        "groups": [
+          {
+            "id": "enquiries",
+            "title": "Enquiries",
+            "links": [
+              {
+                "id": "new-projects",
+                "label": "New Projects",
+                "href": "/contact/enquiry",
+                "description": "Briefs, budgets and bookings"
+              },
+              {
+                "id": "press-desk",
+                "label": "Press Desk",
+                "href": "/contact/press",
+                "description": "Interviews and screeners"
+              },
+              {
+                "id": "submissions",
+                "label": "Script Submissions",
+                "href": "/contact/submissions",
+                "description": "Via accredited agents"
+              },
+              {
+                "id": "visit",
+                "label": "Visit the Studio",
+                "href": "/contact/visit",
+                "description": "Kathmandu, Nepal"
+              }
+            ]
+          }
+        ],
+        "featured": null
+      }
+    ]
+  },
+  "footer": {
+    "brand": {
+      "logo": {
+        "src": "/logo-mark.png",
+        "alt": "Cryptid Films",
+        "width": 512,
+        "height": 512
+      },
+      "name": "Cryptid",
+      "suffix": "Films",
+      "href": "/"
+    },
+    "promo": {
+      "eyebrow": "Have something in mind?",
+      "title": "Let’s make something worth watching.",
+      "link": {
+        "label": "Start a project",
+        "href": "/contact/enquiry"
+      }
+    },
+    "columns": [
+      {
+        "id": "work",
+        "title": "Work",
+        "links": [
+          {
+            "id": "features",
+            "label": "Feature Films",
+            "href": "/movies/features"
+          },
+          {
+            "id": "shorts",
+            "label": "Short Films",
+            "href": "/movies/shorts"
+          },
+          {
+            "id": "docs",
+            "label": "Documentaries",
+            "href": "/movies/documentaries"
+          },
+          {
+            "id": "series",
+            "label": "Episodic & Series",
+            "href": "/movies/series"
+          },
+          {
+            "id": "archive",
+            "label": "Full Archive",
+            "href": "/movies/archive"
+          }
+        ]
+      },
+      {
+        "id": "services",
+        "title": "Services",
+        "links": [
+          {
+            "id": "production",
+            "label": "Production",
+            "href": "/services/production"
+          },
+          {
+            "id": "post",
+            "label": "Post-Production",
+            "href": "/services/editorial"
+          },
+          {
+            "id": "sound",
+            "label": "Sound & Score",
+            "href": "/services/sound"
+          },
+          {
+            "id": "vfx",
+            "label": "VFX & Animation",
+            "href": "/services/vfx"
+          },
+          {
+            "id": "facilities",
+            "label": "Facilities",
+            "href": "/about/facilities"
+          }
+        ]
+      },
+      {
+        "id": "studio",
+        "title": "Studio",
+        "links": [
+          {
+            "id": "story",
+            "label": "Our Story",
+            "href": "/about/story"
+          },
+          {
+            "id": "team",
+            "label": "The Team",
+            "href": "/about/team"
+          },
+          {
+            "id": "journal",
+            "label": "The Journal",
+            "href": "/about/journal"
+          },
+          {
+            "id": "press",
+            "label": "Press & Awards",
+            "href": "/about/press"
+          }
+        ]
+      }
+    ],
+    "social": [
+      {
+        "id": "instagram",
+        "label": "Instagram",
+        "handle": "@cryptidfilms",
+        "href": "https://instagram.com/",
+        "icon": "instagram"
+      },
+      {
+        "id": "youtube",
+        "label": "YouTube",
+        "handle": "Cryptid Films",
+        "href": "https://youtube.com/",
+        "icon": "youtube"
+      },
+      {
+        "id": "vimeo",
+        "label": "Vimeo",
+        "handle": "cryptidfilms",
+        "href": "https://vimeo.com/",
+        "icon": "vimeo"
+      },
+      {
+        "id": "letterboxd",
+        "label": "Letterboxd",
+        "handle": "cryptidfilms",
+        "href": "https://letterboxd.com/",
+        "icon": "letterboxd"
+      },
+      {
+        "id": "linkedin",
+        "label": "LinkedIn",
+        "handle": "Cryptid Films",
+        "href": "https://linkedin.com/",
+        "icon": "linkedin"
+      },
+      {
+        "id": "x",
+        "label": "X",
+        "handle": "@cryptidfilms",
+        "href": "https://x.com/",
+        "icon": "x"
+      }
+    ],
+    "socialTitle": "Follow",
+    "studio": {
+      "name": "Cryptid Films",
+      "blurb": "An independent production studio working across features, short films and documentary.",
+      "address": [
+        "Jhamsikhel, Lalitpur",
+        "Kathmandu 44600, Nepal"
+      ],
+      "email": "hello@cryptidfilms.com",
+      "phone": "+977 1 555 0142"
+    },
+    "legal": [
+      {
+        "id": "privacy",
+        "label": "Privacy",
+        "href": "/legal/privacy"
+      },
+      {
+        "id": "terms",
+        "label": "Terms",
+        "href": "/legal/terms"
+      },
+      {
+        "id": "cookies",
+        "label": "Cookies",
+        "href": "/legal/cookies"
+      },
+      {
+        "id": "accessibility",
+        "label": "Accessibility",
+        "href": "/legal/accessibility"
+      }
+    ]
+  }
+}
