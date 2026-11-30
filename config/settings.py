@@ -21,6 +21,13 @@ env = environ.Env(
     DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
     DJANGO_TIME_ZONE=(str, "Asia/Kathmandu"),
     DJANGO_SQLITE_PATH=(str, "db.sqlite3"),
+    DJANGO_CACHE_DIR=(str, ""),
+    DJANGO_MEDIA_ROOT=(str, ""),
+    # Where the public React site lives. The CMS builds "View on site" links
+    # from it, because the two halves are on different domains in production.
+    DJANGO_SITE_BASE_URL=(str, "http://localhost:5173"),
+    DJANGO_COOKIE_DOMAIN=(str, ""),
+    DJANGO_NUM_PROXIES=(int, 0),
 )
 
 environ.Env.read_env(BASE_DIR / ".env")
@@ -48,7 +55,10 @@ ASGI_APPLICATION = "config.asgi.application"
 # ---------------------------------------------------------------------------
 
 DJANGO_APPS = [
-    "django.contrib.admin",
+    # Not "django.contrib.admin": this AppConfig swaps `admin.site` for the
+    # branded CMS in core/admin_site.py. Every @admin.register in the project
+    # targets `admin.site`, so none of them need to change.
+    "core.admin_site.CryptidAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -67,6 +77,12 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "core",
+    "assets",
+    "chrome",
+    "pages",
+    "films",
+    "services",
+    "contact",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -87,6 +103,7 @@ MIDDLEWARE = [
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
+        # Created in M0; templates/email/ holds the M6 notification bodies.
         "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
@@ -162,7 +179,22 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
         "user": "600/min",
+        # Scoped rates. Only views that set `throttle_scope` are affected.
+        "contact": "5/hour",
     },
+    # ScopedRateThrottle returns True immediately for any view without a
+    # `throttle_scope` (rest_framework/throttling.py), so adding it globally
+    # leaves every existing read endpoint untouched and never hits the cache.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    # Must match the real number of proxies in front of Django. Left unset,
+    # api_settings.NUM_PROXIES is None and DRF trusts the whole
+    # X-Forwarded-For header verbatim — one forged header per request would
+    # defeat the contact throttle entirely. Update this when the hop count
+    # changes; it is wrong the moment the nginx layer does.
+    "NUM_PROXIES": env.int("DJANGO_NUM_PROXIES"),
+    "EXCEPTION_HANDLER": "core.exceptions.json_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
@@ -225,6 +257,30 @@ CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS") or CORS_ALLOWED_ORIGINS
 
+# The API is deployed at api.cryptidfilms.com while the site is served from
+# cryptidfilms.com: cross-ORIGIN but same-SITE, since they share a registrable
+# domain. That is the branch where session cookies still work — but only with
+# an explicit cookie domain.
+#
+# Without it the csrftoken cookie is host-scoped to the API, so the browser
+# SENDS it on same-site requests yet JavaScript on the site cannot READ it to
+# echo in X-CSRFToken. The cookie looks correct and every write still fails.
+#
+# SameSite stays Lax rather than None: these are same-site requests, so Lax
+# does not restrict them and None would weaken the protection for nothing. If
+# the frontend ends up on a DIFFERENT registrable domain the requests become
+# cross-site, this setting stops helping, and the signed submission token in
+# core/signing.py becomes the sole protection on the contact POST — see
+# docs/BACKEND_PLAN.md, "Confirmed decisions".
+if env("DJANGO_COOKIE_DOMAIN"):
+    SESSION_COOKIE_DOMAIN = env("DJANGO_COOKIE_DOMAIN")
+    CSRF_COOKIE_DOMAIN = env("DJANGO_COOKIE_DOMAIN")
+
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+# The frontend must read this cookie to set the X-CSRFToken header.
+CSRF_COOKIE_HTTPONLY = False
+
 
 # ---------------------------------------------------------------------------
 # Internationalization
@@ -243,11 +299,20 @@ USE_TZ = True
 # Static and media files
 # ---------------------------------------------------------------------------
 
+# Trailing slash stripped so the CMS can join paths onto it without doubling.
+SITE_BASE_URL = env("DJANGO_SITE_BASE_URL").rstrip("/")
+
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# The CMS stylesheet lives here. Project-level, not inside an app, because it
+# restyles django.contrib.admin rather than anything this project owns.
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# Point this at persistent storage outside the deployment directory in
+# production, the same way DJANGO_SQLITE_PATH is handled — a redeploy would
+# otherwise take the uploaded media with it.
+MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT")) if env("DJANGO_MEDIA_ROOT") else BASE_DIR / "media"
 
 STORAGES = {
     "default": {
@@ -288,6 +353,26 @@ MAILERS = {
 }
 
 DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", default="noreply@cryptidfilms.com")
+
+
+# ---------------------------------------------------------------------------
+# Cache
+# ---------------------------------------------------------------------------
+# This exists for throttle state, not for response caching. The default is
+# LocMemCache, which is per-process: with N workers a "5/hour" limit becomes
+# 5xN/hour, and it resets on every reload. FileBasedCache is shared across
+# workers and survives a restart, which is what a rate limit needs to mean
+# anything. DatabaseCache is the reasonable alternative if the filesystem is
+# not shared — it costs a SQLite write per throttled request.
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": env("DJANGO_CACHE_DIR") or str(BASE_DIR / ".cache"),
+        "TIMEOUT": None,
+        "OPTIONS": {"MAX_ENTRIES": 10000},
+    }
+}
 
 
 # ---------------------------------------------------------------------------
