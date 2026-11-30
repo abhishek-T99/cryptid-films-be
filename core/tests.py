@@ -1,7 +1,13 @@
+import os
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import override_settings
 from django.urls import reverse
+from drf_spectacular.drainage import reset_generator_stats
 from drf_spectacular.generators import SchemaGenerator
 from drf_spectacular.views import SpectacularAPIView
 from rest_framework import status
@@ -65,13 +71,35 @@ class ApiDocsTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_schema_generates_without_warnings(self):
-        """A warning here means an endpoint the docs describe incorrectly."""
-        from drf_spectacular.validation import validate_schema
+        """The real gate: the same command CI runs, failing on any warning.
 
+        The previous version called validate_schema() directly and asserted
+        nothing about warnings — an endpoint drf-spectacular could not describe
+        would still have passed. SchemaGenerationError and SchemaValidationError
+        both subclass CommandError, so that is what proves the run was clean.
+
+        GENERATOR_STATS is a module-level singleton shared with drf-spectacular's
+        own system check, so it is reset first or warnings leak between tests.
+        """
+        reset_generator_stats()
+        try:
+            call_command(
+                "spectacular",
+                "--validate",
+                "--fail-on-warn",
+                "--file",
+                os.devnull,
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+        except CommandError as exc:  # pragma: no cover - only on a real failure
+            self.fail(f"spectacular reported a problem: {exc}")
+
+    def test_health_endpoint_is_in_the_schema(self):
+        """Kept separate from the gate above: this pins one known path."""
         generator = SchemaGenerator()
         schema = generator.get_schema(request=None, public=True)
 
-        validate_schema(schema)
         self.assertIn("/api/health/", schema["paths"])
 
     def test_health_endpoint_is_documented(self):

@@ -1,0 +1,79 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block coltype %}colMS{% endblock %}
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<h1 class="cms-greeting">{{ index_title }}</h1>
+
+{% if cms_attention %}
+  {% comment %}
+    Only things a person can act on. The panel is absent, not empty, when
+    there is nothing waiting - an always-present "0 items" box trains people
+    to ignore the one place that matters.
+
+    Block tag rather than the hash form, which is single-line only: a
+    multi-line hash comment renders into the page as visible text.
+  {% endcomment %}
+  <section class="cms-attention" aria-labelledby="cms-attention-heading">
+    <h2 id="cms-attention-heading">Waiting on you</h2>
+    <ul>
+      {% for item in cms_attention %}
+        <li><a href="{{ item.url }}">{{ item.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{% for section in cms_sections %}
+  <section class="cms-section">
+    <h2>{{ section.heading }}</h2>
+    <p class="cms-section-blurb">{{ section.blurb }}</p>
+
+    <div class="cms-cards">
+      {% for model in section.models %}
+        <div class="cms-card">
+          <a class="cms-card-title"
+             href="{% if model.admin_url %}{{ model.admin_url }}{% else %}#{% endif %}">
+            {{ model.name }}
+            {% if model.count is not None %}<span class="cms-count">{{ model.count }}</span>{% endif %}
+          </a>
+          <div class="cms-card-actions">
+            {% if model.admin_url %}<a href="{{ model.admin_url }}">Browse</a>{% endif %}
+            {% if model.add_url %}<a href="{{ model.add_url }}">Add new</a>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}
+
+{% block sidebar %}
+<div id="content-related">
+  <div class="module" id="recent-actions-module">
+    <h2>{% translate 'Recent actions' %}</h2>
+    {% load log %}
+    {% get_admin_log 10 as admin_log for_user user %}
+    {% if not admin_log %}
+      <p>No changes yet.</p>
+    {% else %}
+      <ul class="actionlist">
+        {% for entry in admin_log %}
+          <li class="{% if entry.is_addition %}addlink{% elif entry.is_change %}changelink{% elif entry.is_deletion %}deletelink{% endif %}">
+            {% if entry.is_deletion or not entry.get_admin_url %}
+              {{ entry.object_repr }}
+            {% else %}
+              <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+            {% endif %}
+            <br>
+            <span class="mini quiet">{{ entry.content_type.name|capfirst }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

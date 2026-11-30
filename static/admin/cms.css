@@ -1,0 +1,275 @@
+/* Cryptid Films CMS — the studio's palette applied to django.contrib.admin.
+ *
+ * Django's admin is themed almost entirely through CSS custom properties, so
+ * this overrides the variables rather than fighting its rules with !important.
+ * The palette is the same one the public site uses (src/index.css @theme), so
+ * the CMS and the site it edits do not look like different products.
+ *
+ * Declared on :root AND inside the dark-scheme media query: the admin ships
+ * its own dark palette, and without the second block a reader whose OS is set
+ * to dark gets Django's colours back. */
+
+:root,
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  --cms-bg: #0b0b0d;
+  --cms-surface: #141418;
+  --cms-raised: #1b1b21;
+  --cms-ink: #f2f2f0;
+  --cms-muted: #a8a8b0;
+  --cms-dim: #8f8f96;
+  --cms-line: #2a2a31;
+  --cms-accent: #c8a24a;
+  --cms-accent-ink: #15110a;
+
+  --primary: var(--cms-surface);
+  --secondary: var(--cms-surface);
+  --accent: var(--cms-accent);
+  --primary-fg: var(--cms-ink);
+
+  --body-fg: var(--cms-ink);
+  --body-bg: var(--cms-bg);
+  --body-quiet-color: var(--cms-dim);
+  --body-loud-color: var(--cms-ink);
+  --body-medium-color: var(--cms-muted);
+
+  --header-color: var(--cms-muted);
+  --header-branding-color: var(--cms-accent);
+  --header-bg: var(--cms-surface);
+  --header-link-color: var(--cms-ink);
+
+  --breadcrumbs-fg: var(--cms-dim);
+  --breadcrumbs-link-fg: var(--cms-muted);
+  --breadcrumbs-bg: #101014;
+
+  --link-fg: var(--cms-accent);
+  --link-hover-color: #e3c173;
+  --link-selected-fg: var(--cms-accent);
+
+  --hairline-color: var(--cms-line);
+  --border-color: var(--cms-line);
+
+  --darkened-bg: #101014;
+  --selected-bg: #17171d;
+  --selected-row: #211d12;
+
+  --button-fg: var(--cms-accent-ink);
+  --button-bg: var(--cms-accent);
+  --button-hover-bg: #e3c173;
+  --default-button-bg: var(--cms-accent);
+  --default-button-hover-bg: #e3c173;
+  --close-button-bg: #35353f;
+  --close-button-hover-bg: #43434f;
+  --delete-button-bg: #a8403b;
+  --delete-button-hover-bg: #c9554f;
+
+  --object-tools-fg: var(--cms-accent-ink);
+  --object-tools-bg: var(--cms-accent);
+  --object-tools-hover-bg: #e3c173;
+
+  --message-success-bg: #16281c;
+  --message-warning-bg: #2c2415;
+  --message-error-bg: #2d1a19;
+
+  --font-family-primary: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* ---- branding ---------------------------------------------------------- */
+
+#site-name a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-decoration: none;
+}
+
+.cms-mark {
+  /* The studio's real mark, served from this project's own static files so
+     the CMS does not depend on the public site being up to show its logo. */
+  width: 32px;
+  height: 32px;
+  background: url("logo-mark.png") center / contain no-repeat;
+  flex: none;
+}
+
+.cms-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  letter-spacing: 0.18em;
+}
+
+.cms-wordmark strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--cms-ink);
+}
+
+.cms-wordmark em {
+  font-size: 0.6rem;
+  font-style: normal;
+  letter-spacing: 0.42em;
+  color: var(--cms-dim);
+}
+
+/* ---- dashboard --------------------------------------------------------- */
+
+.cms-greeting {
+  margin: 0 0 1.75rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.cms-attention {
+  margin-bottom: 2.25rem;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid rgb(200 162 74 / 0.35);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgb(200 162 74 / 0.08), transparent);
+}
+
+.cms-attention h2 {
+  margin: 0 0 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cms-accent);
+  background: none;
+  padding: 0;
+}
+
+.cms-attention ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+}
+
+.cms-attention a {
+  font-size: 0.95rem;
+  color: var(--cms-ink);
+}
+
+.cms-section {
+  margin-bottom: 2.25rem;
+}
+
+.cms-section > h2 {
+  margin: 0 0 0.25rem;
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--cms-ink);
+  background: none;
+}
+
+.cms-section-blurb {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--cms-dim);
+  max-width: 62ch;
+}
+
+.cms-cards {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+
+.cms-card {
+  border: 1px solid var(--cms-line);
+  border-radius: 12px;
+  background: var(--cms-surface);
+  padding: 0.95rem 1.05rem;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.cms-card:hover {
+  border-color: rgb(200 162 74 / 0.45);
+  background: var(--cms-raised);
+}
+
+.cms-card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--cms-ink);
+  text-decoration: none;
+}
+
+.cms-card-title:hover {
+  color: var(--cms-accent);
+}
+
+.cms-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--cms-dim);
+  border: 1px solid var(--cms-line);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+}
+
+.cms-card-actions {
+  margin-top: 0.7rem;
+  display: flex;
+  gap: 1rem;
+}
+
+.cms-card-actions a {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--cms-muted);
+  text-decoration: none;
+}
+
+.cms-card-actions a:hover {
+  color: var(--cms-accent);
+  text-decoration: underline;
+}
+
+/* The admin's own chrome, nudged to match. */
+
+#header {
+  border-bottom: 1px solid var(--cms-line);
+  padding: 14px 40px;
+}
+
+.module caption,
+.inline-group h2 {
+  background: var(--cms-raised);
+  color: var(--cms-muted);
+  letter-spacing: 0.1em;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+div.breadcrumbs {
+  border-bottom: 1px solid var(--cms-line);
+}
+
+#content-related .module {
+  background: var(--cms-surface);
+  border: 1px solid var(--cms-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.button, input[type=submit], input[type=button], .submit-row input, a.button {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.help, p.help, div.help, .helptext {
+  color: var(--cms-dim);
+}
