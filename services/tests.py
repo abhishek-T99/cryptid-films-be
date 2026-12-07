@@ -82,11 +82,31 @@ class ServiceCatalogueTests(APITestCase):
         for row in payload:
             self.assertIn(row["bucket"]["id"], {"production", "post"})
 
-    def test_body_ships_empty_on_all_eight(self):
-        """No long-form service copy exists in the repo; inventing it is not
-        a backend task. The field is here so an editor can fill it in."""
+    def test_every_offering_carries_body_copy(self):
+        """This used to assert the opposite.
+
+        The seed shipped `body` empty on all eight rows, on the grounds that
+        no long-form service copy existed in the repo and inventing it was
+        not a backend task. It now seeds SCAFFOLDING copy instead, so the
+        page can be judged against something shaped like the real thing —
+        still an editor's job to replace, but no longer a blank.
+        """
         for offering in ServiceOffering.objects.all():
-            self.assertEqual(offering.body, "")
+            with self.subTest(slug=offering.slug):
+                self.assertTrue(offering.body)
+
+    def test_seeded_copy_is_plain_text_not_markdown(self):
+        """`body` is rendered as plain text today — react-markdown is still
+        on the open list — so a "## heading" in the seed would show its
+        hashes to a visitor. Placeholder copy has to render the way real
+        copy will, or it demonstrates nothing."""
+        for offering in ServiceOffering.objects.all():
+            with self.subTest(slug=offering.slug):
+                for line in offering.body.splitlines():
+                    self.assertFalse(
+                        line.startswith(("#", "- ", "* ", "> ")),
+                        f"markdown syntax in {offering.slug}: {line[:40]!r}",
+                    )
 
     def test_summaries_match_the_menu_one_liners(self):
         colour = ServiceOffering.objects.get(slug="colour")
