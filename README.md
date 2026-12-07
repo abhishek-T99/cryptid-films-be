@@ -128,16 +128,16 @@ core/              Shared app: health check, and the cross-cutting primitives
 assets/            Media table behind every image the API emits
   models.py          Asset — FileField (not ImageField: Pillow cannot open SVG)
   serializers.py     AssetSerializer {src,alt,width,height} / AssetRefSerializer {src,alt}
-contact/           The only write surface — 2 of the 38 routes
+contact/           The only write surface — 2 of the 39 routes
   models.py          ContactDesk; one Submission table, desk discriminator
   views.py           CSRF + signed token + throttle + honeypot
   notifications.py   Sent via on_commit(robust=True), never blocking the reply
-services/          Eight offerings in two buckets — 8 of the 38 routes
-films/             The catalogue — 9 of the 38 routes
+services/          Eight offerings in two buckets — 8 of the 39 routes
+films/             The catalogue — 9 of the 39 routes
   models.py          Movie on three INDEPENDENT axes; MovieStill
   views.py           One ViewSet behind nine routes; ordering_fields is closed
   management/commands/seed_catalogue.py
-pages/             The route resolver — 19 of the 38 routes
+pages/             The route resolver — 19 of the 39 routes
   models.py          One flat Page table; proxies split the admin by kind
   views.py           GET /api/pages/?path=… — a query param, not a capture
   management/commands/seed_pages.py
@@ -331,7 +331,7 @@ plan declined a third-party package for it.
 
 ## Routes and who owns them
 
-38 routes, each owned by exactly one endpoint. Nothing falls through and
+39 routes, each owned by exactly one endpoint. Nothing falls through and
 nothing is counted twice.
 
 | Count | Owner | Endpoint | Status |
@@ -596,7 +596,7 @@ Four checks, in order, exactly what CI runs:
 
 1. `manage.py check --deploy`
 2. `makemigrations --check --dry-run` — a model changed without a migration
-3. `manage.py test` — including the 38-route walk
+3. `manage.py test` — including the 39-route walk
 4. `spectacular --validate --fail-on-warn` — **the authoritative schema gate**
 
 Step 4 is authoritative; the equivalent unit test is its fast inner loop. Both

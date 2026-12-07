@@ -1,4 +1,4 @@
-"""Eight of the 38 routes.
+"""Eight of the 39 routes.
 
 Modelled now rather than deferred because the content already exists verbatim:
 the navigation module carries all eight labels, all eight one-line summaries
@@ -6,7 +6,7 @@ and the two presentation buckets. Promoting it costs nothing to invent.
 
 THE SLUG COMES FROM THE HREF, NEVER FROM THE NAV LINK'S `id`. The first link
 is `{ id: 'full-service', href: '/services/production' }` — transcribing the
-id would produce `/services/full-service`, which is not one of the 38 routes,
+id would produce `/services/full-service`, which is not one of the 39 routes,
 and the link backfill would then silently match nothing for that row. The ids
 are per-placement React keys: the footer uses `post` for the same target the
 menu calls `editorial`.

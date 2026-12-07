@@ -1,4 +1,4 @@
-"""One flat table covering 19 of the 38 routes.
+"""One flat table covering 19 of the 39 routes.
 
 Flat on purpose: no PageBlock, no block registry, no query-spec in a
 JSONField. The pages this site actually has are a home row, four section
