@@ -81,6 +81,7 @@ LOCAL_APPS = [
     "chrome",
     "pages",
     "films",
+    "people",
     "services",
     "contact",
 ]
