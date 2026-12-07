@@ -7,7 +7,7 @@ Runs exactly what CI runs, so "it passed locally" means something:
 
   1. manage.py check --deploy       production-readiness warnings
   2. makemigrations --check         a model changed without a migration
-  3. manage.py test                 the suite, including the 38-route walk
+  3. manage.py test                 the suite, including the 39-route walk
   4. spectacular --validate         the AUTHORITATIVE schema gate
 
 Step 4 is authoritative; the equivalent unit test is its fast inner loop. Both

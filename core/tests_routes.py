@@ -1,4 +1,4 @@
-"""M7: the full 38-route walk.
+"""M7: the full 39-route walk.
 
 HERE AND ONLY HERE. Every earlier milestone that tried this would have been
 asserting something false by construction — M3 owned 20 routes and the other
@@ -6,7 +6,7 @@ asserting something false by construction — M3 owned 20 routes and the other
 so it is the first point at which the test is honest.
 
 The table below IS the coverage claim: 19 pages + 9 films + 8 services +
-2 contact = 38. Nothing falls through and no route is counted twice.
+2 contact + 1 people = 39. Nothing falls through and no route is counted twice.
 """
 
 from django.core.management import call_command
@@ -71,12 +71,19 @@ SERVICE_ROUTES = [
 # --- 2 routes owned by contact (the two form desks) ---
 CONTACT_ROUTES = ["/contact/enquiry", "/contact/press"]
 
+# --- 1 route owned by the roster ---
+# /about/team itself stays pages-owned: it keeps its heading and intro copy,
+# exactly as /movies and /services do for their catalogues. Only the profile
+# route belongs to this app.
+PERSON_DETAIL_ROUTE = "/about/team/asha-rai"
+
 ALL_ROUTES = (
     PAGES_ROUTES
     + list(FILM_LIST_ROUTES)
     + [FILM_DETAIL_ROUTE]
     + SERVICE_ROUTES
     + CONTACT_ROUTES
+    + [PERSON_DETAIL_ROUTE]
 )
 
 
@@ -88,11 +95,28 @@ class RouteCoverageTests(APITestCase):
         call_command("seed_catalogue", verbosity=0)
         call_command("seed_services", verbosity=0)
         call_command("seed_contact", verbosity=0)
+        call_command("seed_people", verbosity=0)
 
-    def test_the_owner_table_covers_exactly_thirty_eight_routes(self):
-        """38 since /about/careers was retired; 39 before that."""
-        self.assertEqual(len(ALL_ROUTES), 38)
-        self.assertEqual(len(set(ALL_ROUTES)), 38, "a route is listed twice")
+    def test_the_owner_table_covers_exactly_thirty_nine_routes(self):
+        """39: 38 after /about/careers was retired, plus the roster
+        profile route /about/team/{slug}."""
+        self.assertEqual(len(ALL_ROUTES), 39)
+        self.assertEqual(len(set(ALL_ROUTES)), 39, "a route is listed twice")
+
+    def test_the_roster_profile_route_resolves(self):
+        """The only route this app owns. /about/team is still a Page."""
+        slug = PERSON_DETAIL_ROUTE.rsplit("/", 1)[-1]
+        url = reverse("api:people:person-detail", args=[slug])
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["path"], PERSON_DETAIL_ROUTE)
+
+    def test_the_team_index_is_still_owned_by_pages(self):
+        """Promoting a collection must not take the page's copy with it —
+        the same proof the services promotion had to pass."""
+        self.assertIn("/about/team", PAGES_ROUTES)
 
     def test_every_pages_route_returns_usable_content(self):
         for path in PAGES_ROUTES:
@@ -148,6 +172,7 @@ class RouteCoverageTests(APITestCase):
             | {FILM_DETAIL_ROUTE}
             | set(SERVICE_ROUTES)
             | set(CONTACT_ROUTES)
+            | {PERSON_DETAIL_ROUTE}
         )
 
         self.assertEqual(owned, set(ALL_ROUTES))

@@ -59,9 +59,26 @@ class MovieListSerializer(serializers.ModelSerializer):
 
 
 class CreditEntrySerializer(serializers.ModelSerializer):
+    """One line of a credit roll, linked to the roster where possible.
+
+    `name` is the DISPLAY name — the linked person's, so renaming someone on
+    the roster renames them in every credit roll at once, and the typed
+    string otherwise. `path` is present only when that person has a profile
+    worth clicking into, so the page never renders a link to an empty page.
+    """
+
+    name = serializers.CharField(source="display_name", read_only=True)
+    path = serializers.SerializerMethodField()
+
     class Meta:
         model = Credit
-        fields = ["role", "name"]
+        fields = ["role", "name", "path"]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_path(self, obj):
+        if obj.person_id and obj.person.has_profile:
+            return obj.person.path
+        return None
 
 
 class AccoladeSerializer(serializers.ModelSerializer):

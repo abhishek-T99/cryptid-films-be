@@ -1,4 +1,4 @@
-"""The film catalogue — nine of the 38 routes, from one collection.
+"""The film catalogue — nine of the 39 routes, from one collection.
 
 THE CENTRAL DECISION: the eight segments under /movies are TWO independent
 axes, not one status enum.
@@ -25,7 +25,13 @@ from urllib.parse import parse_qs, urlparse
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from core.models import OrderedModel, PublishableModel, TimeStampedModel
+from core.models import (
+    OUTCOME_RANK,
+    AwardOutcome,
+    OrderedModel,
+    PublishableModel,
+    TimeStampedModel,
+)
 
 
 class Movie(TimeStampedModel, PublishableModel, OrderedModel):
@@ -160,13 +166,15 @@ class Movie(TimeStampedModel, PublishableModel, OrderedModel):
 class Credit(OrderedModel):
     """One line of the credit roll.
 
-    `name` is free text, not a FK to a Person table. BACKEND_PLAN deferred
-    Credit *with* Person precisely to avoid that, on the grounds that free
-    text drifts the first time one director is credited twice. That risk is
-    real and this accepts it, because the alternative asks an editor to create
-    a row for every grip before they can credit one. The repair stays cheap
-    and additive: a nullable `person` FK can be added later and backfilled by
-    matching on name, without reshaping anything here.
+    `name` is free text AND `person` is an optional FK, and both are load
+    bearing. The free-text name means an editor can credit a grip without
+    first creating a roster entry for them; the FK means anyone who does have
+    a profile is linked to it rather than re-typed, which is the drift
+    BACKEND_PLAN deferred this model to avoid.
+
+    `display_name` is what the page prints: the linked person's name when
+    there is one, so renaming someone on the roster renames them in every
+    credit roll at once, and the typed string otherwise.
     """
 
     class Department(models.TextChoices):
@@ -188,29 +196,52 @@ class Credit(OrderedModel):
         max_length=20, choices=Department.choices, default=Department.OTHER
     )
     role = models.CharField(max_length=120, help_text='e.g. "Director of Photography"')
-    name = models.CharField(max_length=160)
+    name = models.CharField(
+        max_length=160,
+        blank=True,
+        default="",
+        help_text="Leave blank when a roster person is linked below.",
+    )
+    person = models.ForeignKey(
+        "people.Person",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="credits",
+        help_text=(
+            "Link to the roster where one exists — the credit then follows "
+            "their name and links to their page. Leave empty and type a name "
+            "for crew who have no profile."
+        ),
+    )
 
     class Meta(OrderedModel.Meta):
         abstract = False
         ordering = ["position", "pk"]
 
     def __str__(self):
-        return f"{self.role}: {self.name}"
+        return f"{self.role}: {self.display_name}"
+
+    @property
+    def display_name(self):
+        """The roster name when linked, the typed one otherwise."""
+        return self.person.name if self.person_id else self.name
+
+    def clean(self):
+        super().clean()
+        if not self.person_id and not self.name.strip():
+            raise ValidationError(
+                {"name": "Type a name, or link a person from the roster."}
+            )
 
 
 class Accolade(OrderedModel):
     """An award, a nomination, or a festival selection."""
 
-    class Outcome(models.TextChoices):
-        WON = "won", "Won"
-        NOMINATED = "nominated", "Nominated"
-        SELECTED = "selected", "Official selection"
-
-    # Wins above nominations above selections, then the editor's order within
-    # each tier. A studio page that buries its one win under six selections is
-    # doing itself a disservice, and sorting on `position` alone would let
-    # that happen by accident.
-    OUTCOME_RANK = {Outcome.WON: 0, Outcome.NOMINATED: 1, Outcome.SELECTED: 2}
+    # Both read from core, so a film's accolades and a person's achievements
+    # cannot drift into two vocabularies for the same fact.
+    Outcome = AwardOutcome
+    OUTCOME_RANK = OUTCOME_RANK
 
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="accolades")
     body = models.CharField(
@@ -225,7 +256,7 @@ class Accolade(OrderedModel):
     )
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     outcome = models.CharField(
-        max_length=12, choices=Outcome.choices, default=Outcome.SELECTED
+        max_length=12, choices=AwardOutcome.choices, default=AwardOutcome.SELECTED
     )
 
     class Meta(OrderedModel.Meta):

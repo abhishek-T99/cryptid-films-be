@@ -8,8 +8,9 @@ without any configuration.
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.cache import cache
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -226,3 +227,41 @@ class SettingsNoOpTests(APITestCase):
             api_settings.NUM_PROXIES,
             "NUM_PROXIES unset means DRF trusts X-Forwarded-For verbatim",
         )
+
+class SeededCopyTests(TestCase):
+    """Nothing seeded may contain a literal backslash.
+
+    Written after one did. A patch script wrote an escaped backslash inside an ordinary
+    Python string, so the value held a BACKSLASH and an n rather than a
+    newline, and thirteen page bodies went into the database with the escape
+    showing. Nothing caught it: the pages rendered, the tests passed, and the
+    only symptom was two stray characters mid-paragraph.
+
+    Checked with chr(92), because escaping is the thing being tested.
+    """
+
+    BACKSLASH = chr(92)
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_pages", verbosity=0)
+        call_command("seed_services", verbosity=0)
+        call_command("seed_catalogue", verbosity=0)
+        call_command("seed_people", verbosity=0)
+
+    def test_no_seeded_prose_contains_a_literal_backslash(self):
+        from films.models import Movie
+        from pages.models import Page
+        from people.models import Person
+        from services.models import ServiceOffering
+
+        rows = (
+            [(f"page {p.path}", p.body) for p in Page.objects.all()]
+            + [(f"service {s.slug}", s.body) for s in ServiceOffering.objects.all()]
+            + [(f"film {m.slug}", m.synopsis) for m in Movie.objects.all()]
+            + [(f"person {p.slug}", p.bio) for p in Person.objects.all()]
+        )
+
+        for label, body in rows:
+            with self.subTest(row=label):
+                self.assertNotIn(self.BACKSLASH, body)

@@ -26,6 +26,7 @@ api_urlpatterns = [
     path("", include("chrome.urls")),
     path("", include("pages.urls")),
     path("", include("films.urls")),
+    path("", include("people.urls")),
     path("", include("services.urls")),
     path("", include("contact.urls")),
 ]

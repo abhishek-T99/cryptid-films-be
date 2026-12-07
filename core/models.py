@@ -32,6 +32,31 @@ class OrderedModel(models.Model):
         ordering = ["position", "pk"]
 
 
+class AwardOutcome(models.TextChoices):
+    """How an award went. Shared by films.Accolade and people.Achievement.
+
+    A Best Director win is the same kind of fact whether it is listed under
+    the film or under the director, and both pages render it the same way.
+    Defining it once here is also what keeps `people` from importing `films`:
+    the dependency already runs the other way, because films.Credit carries
+    the person FK.
+    """
+
+    WON = "won", "Won"
+    NOMINATED = "nominated", "Nominated"
+    SELECTED = "selected", "Official selection"
+
+
+# Wins above nominations above selections, then the editor's order within
+# each tier. A page that buries its one win under six selections is doing
+# itself a disservice, and sorting on `position` alone would allow it.
+OUTCOME_RANK = {
+    AwardOutcome.WON: 0,
+    AwardOutcome.NOMINATED: 1,
+    AwardOutcome.SELECTED: 2,
+}
+
+
 class PublishedQuerySet(models.QuerySet):
     def live(self):
         """Rows the public API may return. Every public view calls this."""
