@@ -12,6 +12,7 @@ on purpose (see cryptid-films-fe/scripts/dump-chrome-contract.mjs).
 """
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -289,3 +290,129 @@ class SiteSettingsValidationTests(TestCase):
 
         self.assertEqual(SiteSettings.objects.count(), 1)
         self.assertEqual(SiteSettings.load().cta_label, existing.cta_label)
+
+
+class StudioLocationTests(APITestCase):
+    """/api/studio/ — what the Visit page needs.
+
+    It exists as its own endpoint for one reason: /api/footer/ is pinned by a
+    deep-equality contract, so adding coordinates there would fail the gate on
+    every page of the site. These tests pin that separation.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_chrome", verbosity=0)
+
+    def studio(self):
+        return self.client.get(reverse("api:chrome:studio")).json()
+
+    def test_it_carries_the_same_address_the_footer_shows(self):
+        """One source of truth. If these ever disagree the site contradicts
+        itself in two places a visitor can see at once."""
+        footer = self.client.get(reverse("api:chrome:footer")).json()
+
+        self.assertEqual(self.studio()["address"], footer["studio"]["address"])
+        self.assertEqual(self.studio()["email"], footer["studio"]["email"])
+
+    def test_the_footer_payload_gains_no_location_keys(self):
+        """THE REASON THIS ENDPOINT EXISTS. A new key in the footer's studio
+        block would break the frozen contract for every page."""
+        studio_block = self.client.get(reverse("api:chrome:footer")).json()["studio"]
+
+        for key in ("latitude", "longitude", "map_zoom", "directions", "opening_hours"):
+            with self.subTest(key=key):
+                self.assertNotIn(key, studio_block)
+
+    def test_the_seed_ships_no_guessed_pin(self):
+        """The only address on record is ward-level, and guessing from it put
+        the pin inside an army cantonment. Hours and directions are left to
+        the client for the same reason; a map pin is no different."""
+        payload = self.studio()
+
+        self.assertFalse(payload["has_map"])
+        self.assertIsNone(payload["latitude"])
+        self.assertIsNone(payload["longitude"])
+
+    def test_the_map_turns_on_once_real_coordinates_are_entered(self):
+        """One CMS edit is all it takes — no deploy, no code change."""
+        settings_row = SiteSettings.load()
+        settings_row.latitude = Decimal("27.700000")
+        settings_row.longitude = Decimal("85.300000")
+        settings_row.save(update_fields=["latitude", "longitude"])
+
+        payload = self.studio()
+
+        self.assertTrue(payload["has_map"])
+        self.assertIsNotNone(payload["directions_url"])
+        self.assertIn("27.700000", payload["directions_url"])
+
+    def test_no_coordinates_means_no_map_rather_than_a_wrong_pin(self):
+        settings_row = SiteSettings.load()
+        settings_row.latitude = None
+        settings_row.longitude = None
+        settings_row.save(update_fields=["latitude", "longitude"])
+
+        payload = self.studio()
+
+        self.assertFalse(payload["has_map"])
+        self.assertIsNone(payload["directions_url"])
+
+    def test_opening_hours_are_split_into_lines_with_blanks_dropped(self):
+        settings_row = SiteSettings.load()
+        settings_row.opening_hours = "Sunday to Friday, 10:00-18:00\n\n  Saturday, closed  "
+        settings_row.save(update_fields=["opening_hours"])
+
+        self.assertEqual(
+            self.studio()["opening_hours"],
+            ["Sunday to Friday, 10:00-18:00", "Saturday, closed"],
+        )
+
+    def test_reseeding_does_not_clobber_a_real_pin(self):
+        """THE SEEDED COORDINATES ARE A GUESS. Once somebody enters the real
+        ones, `seed_chrome` must leave them alone — and it re-runs on every
+        contract change, so without this guard the guess comes straight back.
+        """
+        settings_row = SiteSettings.load()
+        settings_row.latitude = Decimal("27.700000")
+        settings_row.longitude = Decimal("85.300000")
+        settings_row.map_zoom = 17
+        settings_row.opening_hours = "Sunday to Friday, 10:00-18:00"
+        settings_row.directions = "Opposite the museum."
+        settings_row.save()
+
+        call_command("seed_chrome", verbosity=0)
+
+        settings_row.refresh_from_db()
+        self.assertEqual(settings_row.latitude, Decimal("27.700000"))
+        self.assertEqual(settings_row.longitude, Decimal("85.300000"))
+        self.assertEqual(settings_row.map_zoom, 17)
+        self.assertEqual(settings_row.opening_hours, "Sunday to Friday, 10:00-18:00")
+        self.assertEqual(settings_row.directions, "Opposite the museum.")
+
+    def test_every_location_field_is_reachable_in_the_cms(self):
+        """These fields exist so an editor can move the pin. SiteSettingsAdmin
+        declares explicit fieldsets, so a field left out of them is invisible
+        in the admin — and nothing else would catch that."""
+        from django.contrib import admin as django_admin
+
+        from chrome.models import SiteSettings as Model
+
+        model_admin = django_admin.site._registry[Model]
+        declared = {
+            field
+            for _, options in model_admin.fieldsets
+            for field in options["fields"]
+        }
+
+        for field in ("latitude", "longitude", "map_zoom", "opening_hours", "directions"):
+            with self.subTest(field=field):
+                self.assertIn(field, declared)
+
+    def test_hours_and_directions_ship_empty(self):
+        """Facts about a real business, not copy to be invented. The page
+        omits each section until someone who knows fills it in."""
+        payload = self.studio()
+
+        self.assertEqual(payload["opening_hours"], [])
+        self.assertEqual(payload["directions"], "")

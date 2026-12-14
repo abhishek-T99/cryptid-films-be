@@ -78,14 +78,21 @@ class ContactTestCase(APITestCase):
 
 
 class DeskEndpointTests(ContactTestCase):
-    def test_the_four_desks_are_listed(self):
+    def test_the_desks_are_listed(self):
         payload = self.client.get(DESKS_URL).json()
 
-        self.assertEqual(len(payload["desks"]), 4)
+        self.assertEqual(len(payload["desks"]), 3)
         self.assertEqual(
             {d["id"] for d in payload["desks"]},
-            {"enquiry", "press", "submissions", "visit"},
+            {"enquiry", "press", "visit"},
         )
+
+    def test_the_script_submissions_desk_is_gone(self):
+        """Removed at the client's request. It must not come back through a
+        re-seed, which is what `prune` in seed_contact guards."""
+        payload = self.client.get(DESKS_URL).json()
+
+        self.assertNotIn("submissions", {d["id"] for d in payload["desks"]})
 
     def test_only_two_desks_accept_submissions(self):
         payload = self.client.get(DESKS_URL).json()

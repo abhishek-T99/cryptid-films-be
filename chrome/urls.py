@@ -9,4 +9,5 @@ app_name = "chrome"
 urlpatterns = [
     path("navigation/", views.NavigationView.as_view(), name="navigation"),
     path("footer/", views.FooterView.as_view(), name="footer"),
+    path("studio/", views.StudioView.as_view(), name="studio"),
 ]

@@ -1,8 +1,12 @@
-"""Seed the four contact desks, idempotently on `key`.
+"""Seed the contact desks, idempotently on `key`.
 
-`submissions` and `visit` are is_form=False: "Via accredited agents" is not an
-open window, and api.js sets Content-Type: application/json on every request
-body, so a file upload is not expressible through the shipped transport at all.
+`visit` is is_form=False: it is informational, and api.js sets
+Content-Type: application/json on every request body, so a file upload is not
+expressible through the shipped transport at all.
+
+The script-submissions desk was removed at the client's request. Its Key
+member is kept so existing Submission rows keep a readable label; the seed
+simply no longer creates the desk, and `prune` deletes it.
 """
 
 from django.core.management.base import BaseCommand
@@ -15,24 +19,18 @@ K = ContactDesk.Key
 DESKS = [
     (K.ENQUIRY, "New Projects", "Briefs, budgets and bookings", "hello@cryptidfilms.com", True),
     (K.PRESS, "Press Desk", "Interviews and screeners", "press@cryptidfilms.com", True),
-    (K.SUBMISSIONS, "Script Submissions", "Via accredited agents", "submissions@cryptidfilms.com", False),
     (K.VISIT, "Visit the Studio", "Kathmandu, Nepal", "hello@cryptidfilms.com", False),
 ]
 
 BODIES = {
-    K.SUBMISSIONS: (
-        "We read scripts submitted through accredited agents only. "
-        "Unsolicited material sent directly cannot be returned or considered."
-    ),
-    K.VISIT: (
-        "The studio is in Jhamsikhel, Lalitpur. Visits are by appointment — "
-        "write to us first and we will arrange a time."
-    ),
+    # No body: the address lives on SiteSettings and is rendered by the Visit
+    # page itself. Repeating it here is how the site came to publish two
+    # different addresses at once.
 }
 
 
 class Command(BaseCommand):
-    help = "Seed the four contact desks."
+    help = "Seed the contact desks."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -49,9 +47,16 @@ class Command(BaseCommand):
                 },
             )
 
+        # A desk dropped from DESKS must actually disappear. Without this the
+        # row survives every re-seed and the card comes back on the site.
+        removed, _ = ContactDesk.objects.exclude(
+            key__in=[key for key, *_rest in DESKS]
+        ).delete()
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seeded {ContactDesk.objects.count()} desks "
+                f"({removed} removed) "
                 f"({ContactDesk.objects.filter(is_form=True).count()} accept submissions)."
             )
         )

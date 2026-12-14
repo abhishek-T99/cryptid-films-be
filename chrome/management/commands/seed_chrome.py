@@ -37,6 +37,34 @@ from chrome.models import (
 CONTRACT = Path(__file__).resolve().parents[3] / "core" / "fixtures" / "chrome_contract.json"
 
 
+# --- Where the studio is --------------------------------------------------
+# NOT read from the contract fixture: the fixture is a snapshot of the
+# frontend's frozen footer payload, and these fields are deliberately absent
+# from it (see SiteSettings — adding keys there would break the equality
+# gate on every page). They are seeded here instead.
+#
+# NO COORDINATES ON PURPOSE. The only address on record is ward-level
+# ("Chauni-13", from the Wheels on the Bus press kit), and guessing from it
+# put the pin inside the Chhauni army cantonment — a precise-looking claim
+# that happened to be wrong. Opening hours were left to the client for the
+# same reason; a map pin is no different. Enter the real latitude and
+# longitude in the CMS and the map appears; until then the page shows the
+# address and no map, which is the honest state.
+LOCATION = {
+    "latitude": None,
+    "longitude": None,
+    "map_zoom": 15,
+}
+
+# Left EMPTY on purpose. Opening hours and directions for a real business are
+# facts, not copy to be invented — the Visit page simply omits each section
+# until someone fills it in.
+PROVIDED_BY_CLIENT = {
+    "opening_hours": "",
+    "directions": "",
+}
+
+
 class Command(BaseCommand):
     help = "Seed the navigation and footer tables from the frozen contract fixture."
 
@@ -119,6 +147,21 @@ class Command(BaseCommand):
 
         logo = self._asset(brand["logo"], title="Brand logo")
 
+        # Read BEFORE the write: these two are editor-owned copy, and the seed
+        # must not clobber what somebody has typed into the CMS.
+        existing = SiteSettings.objects.filter(pk=1).first()
+        keep = {
+            field: value
+            for field, value in PROVIDED_BY_CLIENT.items()
+            if not (existing and getattr(existing, field, ""))
+        }
+
+        # Once somebody has entered a real pin, the seed must leave it alone.
+        # Otherwise the APPROXIMATE coordinates below would be restored on the
+        # next run — and this command re-runs on every contract change.
+        if not (existing and existing.has_map):
+            keep.update(LOCATION)
+
         settings_row, _ = SiteSettings.objects.update_or_create(
             pk=1,
             defaults={
@@ -136,6 +179,7 @@ class Command(BaseCommand):
                 "studio_blurb": studio["blurb"],
                 "studio_email": studio["email"],
                 "studio_phone": studio["phone"],
+                **keep,
                 "social_title": footer["socialTitle"],
             },
         )
@@ -184,6 +228,12 @@ class Command(BaseCommand):
                         "position": link_position,
                     },
                 )
+
+            # A link REMOVED from the contract must disappear from the DB too.
+            # update_or_create alone only ever adds, so without this the old
+            # row survives, /api/navigation/ returns one link too many and the
+            # equality gate fails with no obvious cause.
+            group.links.exclude(key__in=[l["id"] for l in group_data["links"]]).delete()
 
     def _seed_feature(self, item, featured):
         if featured is None:

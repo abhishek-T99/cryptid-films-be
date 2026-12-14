@@ -1,0 +1,61 @@
+# Kept out of the build context: secrets, local state, and anything the image
+# regenerates or never needs.
+#
+# Unlike .gitignore, a pattern here matches from the context root only:
+# `__pycache__/` would skip the top-level folder and copy every nested one.
+# Anything that can appear in a subdirectory needs the `**/` prefix.
+
+# Secrets. The container gets its settings at runtime, never baked in.
+**/.env
+**/.env.*
+
+# Database backups and dumps: real content, user accounts and contact
+# submissions. Baked into an image, they ship to every registry it is pushed to.
+**/*.dump
+**/*.backup
+**/*.sql
+**/*.sql.gz
+**/*.sqlite3*
+
+# Version control, editors, agent tooling
+.git
+.gitignore
+.gitattributes
+.vscode/
+.idea/
+.claude/
+**/*.swp
+**/.DS_Store
+**/Thumbs.db
+**/desktop.ini
+
+# Python and local environments
+.venv/
+venv/
+**/__pycache__/
+**/*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Runtime state: mounted as volumes, or rebuilt by collectstatic
+media/
+.cache/
+staticfiles/
+**/*.log
+static/admin/_preview.html
+
+# Not needed to run the API. check.py and the tests stay in, so the merge gate
+# can run inside the container.
+docs/
+*.md
+graphify-out/
+requirements-dev.txt
+.env.example
+Dockerfile
+.dockerignore
+docker-compose*.yml
+compose*.yml

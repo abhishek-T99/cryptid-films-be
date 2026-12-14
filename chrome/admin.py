@@ -36,6 +36,23 @@ class SiteSettingsAdmin(admin.ModelAdmin):
                 "description": "The phone number is required: the footer builds a tel: link from it.",
             },
         ),
+        (
+            "Where the studio is",
+            {
+                "fields": (
+                    "latitude",
+                    "longitude",
+                    "map_zoom",
+                    "opening_hours",
+                    "directions",
+                ),
+                "description": (
+                    "Drives the map on the Visit page. Clear BOTH coordinates and "
+                    "the page shows no map at all, which is better than a pin in "
+                    "the wrong place. Opening hours take one entry per line."
+                ),
+            },
+        ),
         ("Social", {"fields": ("social_title",)}),
     )
 

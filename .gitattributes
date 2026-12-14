@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers. A CRLF checkout on Windows makes
+# the kernel look for an interpreter called "sh\r" and the container fails to
+# start, so force LF whatever core.autocrlf says.
+*.sh text eol=lf

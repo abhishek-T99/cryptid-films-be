@@ -240,12 +240,6 @@
                 "description": "Interviews and screeners"
               },
               {
-                "id": "submissions",
-                "label": "Script Submissions",
-                "href": "/contact/submissions",
-                "description": "Via accredited agents"
-              },
-              {
                 "id": "visit",
                 "label": "Visit the Studio",
                 "href": "/contact/visit",
@@ -417,11 +411,11 @@
       "name": "Cryptid Films",
       "blurb": "An independent production studio working across features, short films and documentary.",
       "address": [
-        "Jhamsikhel, Lalitpur",
-        "Kathmandu 44600, Nepal"
+        "Chauni-13",
+        "Kathmandu, Nepal"
       ],
-      "email": "hello@cryptidfilms.com",
-      "phone": "+977 1 555 0142"
+      "email": "prabinrawat@gmail.com",
+      "phone": "+977 9851200506"
     },
     "legal": [
       {

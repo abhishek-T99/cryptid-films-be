@@ -21,7 +21,7 @@ from chrome.models import (
     SiteSettings,
     SocialLink,
 )
-from chrome.serializers import FooterSerializer, NavigationSerializer
+from chrome.serializers import FooterSerializer, NavigationSerializer, StudioLocationSerializer
 
 
 def chrome_etag(request, *args, **kwargs):
@@ -127,3 +127,24 @@ class FooterView(ChromeView):
             },
         ).data
         return Response(data)
+
+
+@extend_schema(
+    tags=["chrome"],
+    summary="Studio location",
+    description=(
+        "Where the studio is, for the Visit page: the address the footer "
+        "also shows, plus coordinates, opening hours and directions. Kept "
+        "off /api/footer/ because that payload is contract-frozen."
+    ),
+    responses={200: StudioLocationSerializer},
+)
+class StudioView(ChromeView):
+    """Not part of the frozen chrome pair, so no ETag ceremony — this is read
+    by one page rather than by every page."""
+
+    def get(self, request):
+        settings_row = SiteSettings.load()
+        return Response(
+            StudioLocationSerializer(settings_row, context={"request": request}).data
+        )

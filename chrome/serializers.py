@@ -216,3 +216,42 @@ class FooterSerializer(serializers.Serializer):
         return LegalLinkSerializer(
             self.context["legal"], many=True, context=self.context
         ).data
+
+
+class StudioLocationSerializer(serializers.Serializer):
+    """What the Visit page needs, and nothing the footer already carries.
+
+    Served from /api/studio/ rather than bolted onto /api/footer/, because
+    that payload is pinned by a deep-equality contract: a new key there would
+    fail the gate on every page. Address, email and phone are repeated here
+    so the page needs one request rather than two.
+    """
+
+    name = serializers.CharField(source="studio_name")
+    address = serializers.SerializerMethodField()
+    email = serializers.EmailField(source="studio_email")
+    phone = serializers.CharField(source="studio_phone")
+    latitude = serializers.DecimalField(max_digits=9, decimal_places=6, allow_null=True)
+    longitude = serializers.DecimalField(max_digits=9, decimal_places=6, allow_null=True)
+    map_zoom = serializers.IntegerField()
+    has_map = serializers.BooleanField(read_only=True)
+    opening_hours = serializers.SerializerMethodField()
+    directions = serializers.CharField()
+    directions_url = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_address(self, obj):
+        return [line.text for line in obj.address_lines.all()]
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_opening_hours(self, obj):
+        """One entry per line, blanks dropped — the page renders a list."""
+        return [line.strip() for line in obj.opening_hours.splitlines() if line.strip()]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_directions_url(self, obj):
+        """A link out for turn-by-turn, built here so the page never has to
+        assemble a third-party URL from parts."""
+        if not obj.has_map:
+            return None
+        return f"https://www.openstreetmap.org/?mlat={obj.latitude}&mlon={obj.longitude}#map={obj.map_zoom}/{obj.latitude}/{obj.longitude}"
