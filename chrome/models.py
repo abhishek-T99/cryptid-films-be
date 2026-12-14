@@ -74,6 +74,42 @@ class SiteSettings(TimeStampedModel):
     # is a TypeError in the browser, so it is NOT NULL and validated non-blank.
     studio_phone = models.CharField(max_length=50)
 
+    # --- Where the studio is ------------------------------------------------
+    # Deliberately NOT added to the footer payload. That payload is pinned by
+    # a deep-equality contract, so a new key there would break the gate on
+    # every page of the site; the Visit page reads these from /api/studio/
+    # instead. The ADDRESS still lives above and still feeds the footer, so
+    # there remains exactly one place to edit where the studio is.
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        help_text=(
+            "Decimal degrees, e.g. 27.713900. Leave BOTH coordinates empty "
+            "and the Visit page simply shows no map — better than a pin in "
+            "the wrong place."
+        ),
+    )
+    longitude = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True,
+        help_text="Decimal degrees, e.g. 85.294400.",
+    )
+    map_zoom = models.PositiveSmallIntegerField(
+        default=15,
+        help_text="1 is the whole world, 19 is a single building. 15 shows the neighbourhood.",
+    )
+    opening_hours = models.TextField(
+        blank=True,
+        default="",
+        help_text="One line per entry, e.g. \"Sunday to Friday, 10:00 to 18:00\".",
+    )
+    directions = models.TextField(
+        blank=True,
+        default="",
+        help_text="How to find the studio: nearest landmark, travel time, parking.",
+    )
+
     social_title = models.CharField(max_length=100, default="Follow")
 
     version = models.PositiveIntegerField(default=1, editable=False)
@@ -100,6 +136,11 @@ class SiteSettings(TimeStampedModel):
         # Singleton: there is one site.
         self.pk = 1
         super().save(*args, **kwargs)
+
+    @property
+    def has_map(self):
+        """Both coordinates, or no map at all."""
+        return self.latitude is not None and self.longitude is not None
 
     @classmethod
     def load(cls):
