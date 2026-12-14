@@ -28,6 +28,15 @@ ENV/
 *.sqlite3-wal
 *.sqlite3-shm
 db.sqlite3*
+
+# PostgreSQL backups (`pg_dump -Fc > backup.dump`, see README "Database") and
+# data exports. They hold real content, the admin accounts' password hashes
+# and contact submissions, so they are backed up elsewhere, never committed.
+*.dump
+*.backup
+*.sql
+*.sql.gz
+
 /media/
 /staticfiles/
 *.log
@@ -61,3 +70,11 @@ static/admin/_preview.html
 # --- Agent tooling ---------------------------------------------------------
 # Claude Code's guide to this repo; not versioned.
 CLAUDE.md
+# Personal Claude Code permissions and settings.
+.claude/settings.local.json
+
+# --- Docker ----------------------------------------------------------------
+# Per-machine Compose tweaks (ports, extra mounts). Compose merges this file
+# automatically, so it is the place for local changes to docker-compose.yml.
+docker-compose.override.yml
+compose.override.yml
