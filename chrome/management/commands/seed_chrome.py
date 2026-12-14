@@ -229,6 +229,12 @@ class Command(BaseCommand):
                     },
                 )
 
+            # A link REMOVED from the contract must disappear from the DB too.
+            # update_or_create alone only ever adds, so without this the old
+            # row survives, /api/navigation/ returns one link too many and the
+            # equality gate fails with no obvious cause.
+            group.links.exclude(key__in=[l["id"] for l in group_data["links"]]).delete()
+
     def _seed_feature(self, item, featured):
         if featured is None:
             # The ABSENCE of a row is what serializes `featured: null`, which
