@@ -1,0 +1,21 @@
+# Development-only tools, on top of everything production needs.
+# Install with: pip install -r requirements-dev.txt
+-r requirements.txt
+
+asttokens==3.0.2
+colorama==0.4.6
+django-extensions==4.1
+executing==2.3.0
+ipython==9.19.1
+ipython_pygments_lexers==1.2.0
+jedi==0.20.2
+matplotlib-inline==0.2.2
+parso==0.8.8
+prompt_toolkit==3.0.53
+psutil==7.2.2
+pure_eval==0.2.4
+Pygments==2.21.0
+ruff==0.17.7
+stack-data==0.6.3
+traitlets==5.16.1
+wcwidth==0.9.6

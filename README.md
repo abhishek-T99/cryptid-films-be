@@ -8,7 +8,7 @@ serving the React frontend in [`cryptid-films-fe`](https://github.com/abhishek-T
 | Python | 3.14 |
 | Django | 6.1 |
 | Django REST Framework | 3.18 |
-| Database | SQLite (development **and** production) |
+| Database | PostgreSQL 18 (development **and** production; local one via Docker Compose) |
 
 ## Getting started
 
@@ -21,7 +21,7 @@ source .venv/Scripts/activate      # Windows (Git Bash)
 # .venv\Scripts\Activate.ps1       # Windows (PowerShell)
 # source .venv/bin/activate        # macOS / Linux
 
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # production deps + shell_plus, ipython, ruff
 
 cp .env.example .env
 ```
@@ -31,6 +31,13 @@ project will not start without it:
 
 ```bash
 python -c "import secrets,string;a=string.ascii_letters+string.digits;print(''.join(secrets.choice(a) for _ in range(50)))"
+```
+
+Set `POSTGRES_PASSWORD` in `.env` (and the same password inside
+`DJANGO_DATABASE_URL`), then start PostgreSQL in Docker:
+
+```bash
+docker compose up -d --wait db
 ```
 
 Create the database and a login for the admin:
@@ -149,7 +156,12 @@ chrome/            The two frozen payloads: /api/navigation/ and /api/footer/
 templates/email/   Notification bodies (M6)
 docs/BACKEND_PLAN.md   The full implementation plan and its decisions
 manage.py
-requirements.txt   Pinned, generated with `pip freeze`
+requirements.txt   Production dependencies, pinned
+requirements-dev.txt   `-r requirements.txt` plus dev-only tools, pinned
+Dockerfile         The production image: gunicorn, non-root, static baked in
+gunicorn.conf.py   Server settings, each overridable from the environment
+docker/           Container entrypoint (runs migrate) and health check
+docker-compose.yml  PostgreSQL, and the API on gunicorn
 .env.example       Template listing every variable the project reads
 ```
 
@@ -199,7 +211,8 @@ The ones you are most likely to touch:
 | `DJANGO_DEBUG` | `True` locally, never in production. |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated; must list every hostname the API is served on. |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins, scheme included, no trailing slash. |
-| `DJANGO_SQLITE_PATH` | Path to the database file. |
+| `DJANGO_DATABASE_URL` | Required, no default. `postgres://user:password@host:5432/dbname`. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Read by `docker-compose.yml` to create the local database; must agree with `DJANGO_DATABASE_URL`. |
 
 ### Talking to the frontend
 
@@ -684,28 +697,96 @@ reverting.
 
 ## Database
 
-SQLite is the production database here, not just a development convenience.
-`config/settings.py` configures it accordingly:
+PostgreSQL is the database in development and production, selected by
+`DJANGO_DATABASE_URL`. Connections are kept open for 60 seconds
+(`CONN_MAX_AGE`) with health checks, so a request does not pay for a fresh
+connection each time.
 
-- **WAL journal mode**, so readers don't block the writer;
-- **`transaction_mode = "IMMEDIATE"`**, which takes the write lock up front
-  and avoids mid-transaction "database is locked" failures;
-- **a 20-second busy timeout**, so a concurrent writer waits instead of
-  failing immediately.
+Locally it runs from `docker-compose.yml`:
 
-This comfortably handles a content site's traffic. Two things to keep in mind
-when deploying:
+```bash
+docker compose up -d --wait db   # start (data lives in the pgdata volume)
+docker compose down              # stop; data survives
+docker compose down -v           # stop and DELETE the data
+docker compose exec db psql -U cryptid cryptid_films   # a psql prompt
+```
 
-- Point `DJANGO_SQLITE_PATH` at persistent storage **outside** the deployment
-  directory, or a redeploy will take the database with it.
-- The database file is not in git, by design. Back it up on a schedule —
-  `sqlite3 db.sqlite3 ".backup backup.sqlite3"` is safe to run against a live
-  database, unlike copying the file.
+The port is bound to `127.0.0.1` only. The test runner creates and drops its
+own `test_cryptid_films` database, so tests never touch your data — but the
+container must be running.
+
+There is no SQLite fallback: without `DJANGO_DATABASE_URL` the project
+refuses to start, and with the container stopped every request fails with a
+connection error. That is deliberate — it can never quietly serve an empty
+database.
+
+Data lives in the named Docker volume `pgdata` (mounted at
+`/var/lib/postgresql` in the container), so it survives `docker compose down`,
+container rebuilds, image upgrades and reboots. Only `docker compose down -v`
+or `docker volume rm` deletes it.
+
+When deploying:
+
+- Back the database up on a schedule with `pg_dump`, e.g.
+  `docker compose exec db pg_dump -U cryptid -Fc cryptid_films > backup.dump`
+  (restore with `pg_restore`). It is consistent against a live database.
 - **Snapshot `MEDIA_ROOT` in the same operation.** Uploaded images live on
-  disk while the rows that reference them live in SQLite, so a backup of one
-  without the other restores to broken images or orphaned files. Point
+  disk while the rows that reference them live in the database, so a backup
+  of one without the other restores to broken images or orphaned files. Point
   `DJANGO_MEDIA_ROOT` at persistent storage outside the deployment directory
   for the same reason the database file is.
+
+## Running in Docker
+
+The API runs in a container on gunicorn, next to PostgreSQL:
+
+```bash
+docker compose up -d --wait --build    # build, then start db + web
+docker compose logs -f web             # follow the API's logs
+docker compose exec web python manage.py createsuperuser
+docker compose down                    # stop (data and media are kept)
+```
+
+It listens on `127.0.0.1:8000`, the same address as `runserver`, so the
+frontend's Vite proxy works unchanged. Only one of the two can hold the port:
+stop `runserver` first, or start the container on another port with
+`WEB_PORT=8001 docker compose up -d --wait`.
+
+**For day-to-day coding, keep using `runserver`** against the Postgres
+container (`docker compose up -d --wait db`): it reloads on save and supports
+`breakpoint()`. Use the container to check that something works the way
+production will run it.
+
+What the image does:
+
+- **gunicorn**, 3 sync workers, 30-second timeout, logs to stdout. Tune with
+  `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT` and `GUNICORN_LOG_LEVEL` — no rebuild.
+- **Static files** (admin CSS, Swagger UI) are collected at build time and
+  served by WhiteNoise, hashed, compressed and cached for a year. Gunicorn has
+  no static handling of its own.
+- **Migrations run on start** (`docker/entrypoint.sh`). Set
+  `DJANGO_MIGRATE_ON_START=false` once several containers share the database
+  and migrations become a separate deploy step.
+- **Runs as an unprivileged `app` user** and ships no dev tools.
+- **Health check** hits `/api/health/`, which also checks the database.
+
+Settings come from the same `.env` as `runserver`. Compose overrides only the
+database host (`db`, the service name, instead of `127.0.0.1`) and the media
+and cache paths inside the image. Uploaded media is a bind mount of `./media`,
+so the host and the container see the same files; throttle state lives in the
+`cache` volume.
+
+Running the merge gate inside a container needs the frontend repo mounted,
+because two asset tests read the logo the site ships from
+`../cryptid-films-fe`:
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm   -v "$(cd ../cryptid-films-fe && pwd -W):/cryptid-films-fe:ro" web python check.py
+```
+
+(`MSYS_NO_PATHCONV=1` stops Git Bash rewriting the container path; drop it
+and `pwd -W` → `pwd` on macOS or Linux.) Running `check.py` on the host, as
+usual, needs none of this.
 
 ## Commands
 
@@ -721,22 +802,30 @@ python manage.py collectstatic        # Before deploying — includes Swagger UI
 python manage.py spectacular --validate --fail-on-warn --file schema.yaml
 ```
 
-After installing or upgrading a package, re-pin the lockfile:
+Dependencies are split in two pinned files. `requirements.txt` is what the
+production image installs; `requirements-dev.txt` starts with
+`-r requirements.txt` and adds tools only a developer needs (django-extensions,
+ipython, ruff). `django_extensions` is registered in `INSTALLED_APPS` only when
+it is installed, so the image runs without it.
 
-```bash
-pip freeze > requirements.txt
-```
+After installing or upgrading a package, add its pin to the right file by hand
+(`pip freeze | grep -i <name>` prints it). Pin its new sub-dependencies too —
+`pip freeze` lists everything, so compare it against both files. Then rebuild
+the image: `docker compose build web`.
 
 ## Deployment checklist
 
 1. `DJANGO_DEBUG=False`, and a fresh `DJANGO_SECRET_KEY`.
 2. Real hostnames in `DJANGO_ALLOWED_HOSTS`; the live frontend origin in
    `DJANGO_CORS_ALLOWED_ORIGINS`.
-3. `DJANGO_SQLITE_PATH` on persistent storage, with backups configured.
-4. `python manage.py migrate && python manage.py collectstatic --no-input`.
+3. `DJANGO_DATABASE_URL` pointing at the production PostgreSQL, with `pg_dump` backups configured.
+4. Build the image (`docker compose build web`). `collectstatic` runs inside
+   the build and the entrypoint runs `migrate` on start.
 5. `python manage.py check --deploy` clean.
-6. Serve through a WSGI server (`gunicorn config.wsgi` or `waitress-serve`)
-   behind a reverse proxy; `runserver` is not for production.
+6. Put a reverse proxy (nginx or Caddy) in front of the gunicorn container: it
+   terminates TLS, serves `/media/` from the media volume, and buffers slow
+   clients. Then set `DJANGO_NUM_PROXIES=1` and `GUNICORN_FORWARDED_ALLOW_IPS`
+   to the proxy's address. `runserver` is not for production.
 
 With `DEBUG` off, the settings turn on HTTPS redirects, HSTS and secure
 cookies — so terminate TLS at the proxy before you flip it.

@@ -8,6 +8,7 @@ and lives here as a literal.
 Docs: https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+from importlib.util import find_spec
 from pathlib import Path
 
 import environ
@@ -20,7 +21,6 @@ env = environ.Env(
     DJANGO_CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173"]),
     DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
     DJANGO_TIME_ZONE=(str, "Asia/Kathmandu"),
-    DJANGO_SQLITE_PATH=(str, "db.sqlite3"),
     DJANGO_CACHE_DIR=(str, ""),
     DJANGO_MEDIA_ROOT=(str, ""),
     # Where the public React site lives. The CMS builds "View on site" links
@@ -75,6 +75,11 @@ THIRD_PARTY_APPS = [
     "drf_spectacular_sidecar",
 ]
 
+# Dev tooling (`manage.py shell_plus`), installed from requirements-dev.txt
+# only. The production image does not ship it, so register it only if present.
+if find_spec("django_extensions"):
+    THIRD_PARTY_APPS.append("django_extensions")
+
 LOCAL_APPS = [
     "core",
     "assets",
@@ -90,6 +95,10 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves collected static files (admin CSS, Swagger UI) from gunicorn,
+    # which has no static handling of its own. Directly below
+    # SecurityMiddleware, per the WhiteNoise docs.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     # CorsMiddleware goes above CommonMiddleware so CORS headers are attached
     # even to responses CommonMiddleware short-circuits, such as redirects.
     "corsheaders.middleware.CorsMiddleware",
@@ -121,28 +130,16 @@ TEMPLATES = [
 # ---------------------------------------------------------------------------
 # Database
 # ---------------------------------------------------------------------------
-# SQLite in every environment, production included. The WAL journal and a
-# non-zero busy timeout are what make that workable once more than one request
-# is in flight; without them a second writer fails straight away with
-# "database is locked".
+# PostgreSQL in every environment (docker-compose.yml runs it locally).
+# DJANGO_DATABASE_URL is required and has no default: there is deliberately no
+# SQLite fallback, so a missing URL or a stopped container fails loudly
+# instead of quietly serving an empty database.
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        # Resolved against BASE_DIR so a relative path means the same thing
-        # whatever directory the process was started from.
-        "NAME": BASE_DIR / env("DJANGO_SQLITE_PATH"),
-        "OPTIONS": {
-            "init_command": (
-                "PRAGMA journal_mode=WAL;"
-                "PRAGMA synchronous=NORMAL;"
-                "PRAGMA foreign_keys=ON;"
-            ),
-            "transaction_mode": "IMMEDIATE",
-            "timeout": 20,
-        },
-    }
-}
+DATABASES = {"default": env.db("DJANGO_DATABASE_URL")}
+# Reuse connections across requests instead of reconnecting every time, and
+# check a reused one is still alive before handing it to a request.
+DATABASES["default"]["CONN_MAX_AGE"] = 60
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 
 # ---------------------------------------------------------------------------
@@ -311,7 +308,7 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "media/"
 # Point this at persistent storage outside the deployment directory in
-# production, the same way DJANGO_SQLITE_PATH is handled — a redeploy would
+# production — a redeploy would
 # otherwise take the uploaded media with it.
 MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT")) if env("DJANGO_MEDIA_ROOT") else BASE_DIR / "media"
 
@@ -323,7 +320,10 @@ STORAGES = {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
             if DEBUG
-            else "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+            # Hashed filenames plus pre-compressed copies, so WhiteNoise can
+            # send far-future cache headers and gzip/brotli without work
+            # per request.
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
         ),
     },
 }
@@ -364,7 +364,7 @@ DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", default="noreply@cryptidfi
 # 5xN/hour, and it resets on every reload. FileBasedCache is shared across
 # workers and survives a restart, which is what a rate limit needs to mean
 # anything. DatabaseCache is the reasonable alternative if the filesystem is
-# not shared — it costs a SQLite write per throttled request.
+# not shared — it costs a database write per throttled request.
 
 CACHES = {
     "default": {

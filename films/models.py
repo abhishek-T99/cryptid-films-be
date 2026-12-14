@@ -283,7 +283,7 @@ class MovieVideo(OrderedModel):
     against a host chosen HERE - so the only thing the frontend can ever frame
     is a URL this model constructed.
 
-    Embeds rather than uploads, deliberately: the deployment is SQLite behind
+    Embeds rather than uploads, deliberately: the deployment is a single server behind
     a reverse proxy with no transcoding and no adaptive bitrate, and a 1080p
     trailer is 100-200MB of bandwidth this project has nowhere to put.
     """

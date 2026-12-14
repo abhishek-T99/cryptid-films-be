@@ -1,0 +1,63 @@
+# Services for the Cryptid Films backend.
+#
+#   docker compose up -d --wait db      PostgreSQL only (for runserver on the host)
+#   docker compose up -d --wait --build PostgreSQL + the API on gunicorn
+#   docker compose logs -f web          follow the API's logs
+#   docker compose down                 stop everything (data survives)
+#   docker compose down -v              stop everything AND delete the database
+#
+# Credentials come from .env (Compose reads it automatically for ${...}).
+# DJANGO_DATABASE_URL in the same file must match them.
+
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    # Every Django setting comes from .env, as it does for runserver...
+    env_file: .env
+    environment:
+      # ...except the database host: inside Compose it is the `db` service,
+      # not 127.0.0.1, so the URL is rebuilt here from the same credentials.
+      DJANGO_DATABASE_URL: postgres://${POSTGRES_USER:-cryptid}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cryptid_films}
+      # The paths inside the image, whatever .env says for the host.
+      DJANGO_MEDIA_ROOT: /app/media
+      DJANGO_CACHE_DIR: /app/.cache
+    ports:
+      # Same address runserver uses, so the frontend's Vite proxy works
+      # unchanged. Stop runserver first (only one can hold the port), or set
+      # WEB_PORT to run both side by side.
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    volumes:
+      # Uploaded images. A bind mount of ./media, so runserver on the host and
+      # this container see the same files.
+      - ./media:/app/media
+      # Throttle state for the contact form, kept across container restarts.
+      - cache:/app/.cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cryptid_films}
+      POSTGRES_USER: ${POSTGRES_USER:-cryptid}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      # Bound to localhost only, so the database is not exposed on your network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<major>/,
+      # so the volume mounts the parent directory, not .../data.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  cache:
